@@ -1,0 +1,106 @@
+[versions]
+agp = "8.7.2"
+kotlin = "2.0.21"
+ksp = "2.0.21-1.0.26"
+hilt = "2.52"
+hiltNav = "1.2.0"
+coroutines = "1.9.0"
+serialization = "1.7.3"
+javaxInject = "1"
+coreKtx = "1.13.1"
+lifecycle = "2.8.7"
+activityCompose = "1.9.3"
+composeBom = "2024.10.01"
+navigation = "2.8.4"
+media3 = "1.4.1"
+okhttp = "4.12.0"
+coil = "2.7.0"
+palette = "1.0.0"
+datastore = "1.1.1"
+# 平台账号 cookie 加密存储。security-crypto 只有 alpha 线在维护，
+# 1.1.0-alpha06 是社区长期在用的版本，minSdk 21+，与现有 BOM 无冲突。
+securityCrypto = "1.1.0-alpha06"
+# 扫码登录二维码本地编码（纯 Java，无 Android 依赖）
+zxing = "3.5.3"
+# Lyricon（词幕）Provider 协议：官方 AAR（所有版本）minCompileSdk=36 且
+# Kotlin 2.3 编译，本项目 compileSdk 35 / Kotlin 2.0.21 无法消费，降版无路；
+# 故按 Apache-2.0 把官方协议实现 vendoring 到 app/src/main/java/io/github/
+# proify/lyricon（包名必须保留：Parcelable/AIDL 跨进程按类名对接），
+# 用本项目工具链编译。许可证见 assets/licenses/Lyricon-Apache-2.0.txt。
+# 落雪式 JS 自定义源的沙箱引擎绑定（用户 2026-12-11 批准）。
+# 选型：dokar3/quickjs-kt —— Apache-2.0、Maven Central、协程原生 API、
+# memoryLimit/maxStackSize 可设、且有 -jvm 工件让沙箱单测能在 CI 的 JVM 上
+# 真跑引擎（见 core/customsource）。
+# 版本钉死 1.0.0-alpha13（2024-07，Kotlin 2.0.0 / coroutines 1.8.1 编译，
+# AAR minCompileSdk=1）：它是最后一个与本项目 Kotlin 2.0.21 兼容的版本——
+# 编译器只能读高一个 minor 的 metadata（2.0 读到 2.1），而 1.0.1 起全部
+# 用 Kotlin 2.3+ 编译（1.1.3 为 stdlib 2.4.21 / coroutines 1.11，
+# 且 AAR minCompileSdk=37 > 本项目 35），checkAarMetadata/KSP/编译全挂。
+# 约束传递依赖也救不了：字节码 metadata 本身读不了。升级全项目 Kotlin
+# 要连带 AGP/Compose/KSP/Hilt，风险不成比例，故降级引擎并适配 API 差异
+# （无 QuickJsInterruptedException/lineNumber，死循环靠专用线程隔离+
+# 超时放弃，见 QuickJsSandbox）。将来项目升 Kotlin 2.3+ 时再升引擎。
+quickjsKt = "1.0.0-alpha13"
+# Kover 覆盖率：0.8.3 与本项目 Kotlin 2.0.21 / AGP 8.7.2 / Gradle 8.11.1 同期，
+# 新版 Kover 用更新的 Kotlin 编译、metadata 可能读不了（同 quickjsKt 的教训），
+# 升级 Kotlin 时再一起升。只在 CI test job 生成报告，不设硬门槛挂 CI。
+kover = "0.8.3"
+junit = "4.13.2"
+androidxTestRunner = "1.6.2"
+androidxTestExtJunit = "1.2.1"
+
+[libraries]
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
+androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-ktx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
+androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { module = "androidx.compose.ui:ui" }
+androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
+# 代码里直接调用 foundation（Canvas/LazyColumn/layout）与 animation（AnimatedVisibility/animateColorAsState），
+# 不能只靠 material3 的传递依赖——显式声明，否则某次依赖升级会突然编译不过。
+androidx-compose-foundation = { module = "androidx.compose.foundation:foundation" }
+androidx-compose-animation = { module = "androidx.compose.animation:animation" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
+androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
+androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+androidx-media3-common = { module = "androidx.media3:media3-common", version.ref = "media3" }
+androidx-media3-datasource = { module = "androidx.media3:media3-datasource", version.ref = "media3" }
+androidx-media3-datasource-okhttp = { module = "androidx.media3:media3-datasource-okhttp", version.ref = "media3" }
+androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
+androidx-palette = { module = "androidx.palette:palette-ktx", version.ref = "palette" }
+androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
+androidx-security-crypto = { module = "androidx.security:security-crypto", version.ref = "securityCrypto" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+quickjs-kt = { module = "io.github.dokar3:quickjs-kt", version.ref = "quickjsKt" }
+hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
+hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
+hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "hiltNav" }
+javax-inject = { module = "javax.inject:javax.inject", version.ref = "javaxInject" }
+junit = { module = "junit:junit", version.ref = "junit" }
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
+androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestExtJunit" }
+# Compose 官方 UI 测试（版本随 Compose BOM，只进 androidTest/debug，不进正式包）
+androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }

@@ -1,0 +1,100 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ANDROID_HOME: /usr/local/lib/android/sdk
+  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Steam Audio SDK
+        id: steamaudio-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .steamaudio
+            core/native/src/main/cpp/include
+            core/native/src/main/jniLibs
+          key: steamaudio-4-8-1-4a0aa5ec-v2
+
+      - name: Fetch Steam Audio SDK
+        if: steps.steamaudio-cache.outputs.cache-hit != 'true'
+        run: sh scripts/fetch-steamaudio.sh
+
+      - name: Cache reverb IR
+        id: ir-cache
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/ir
+          key: yieyu-ir-${{ hashFiles('scripts/fetch-ir.sh') }}
+
+      - name: Fetch reverb IR
+        if: steps.ir-cache.outputs.cache-hit != 'true'
+        run: sh scripts/fetch-ir.sh
+
+      - name: Restore signing keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: yieyu-signing-keystore-v1
+
+      - name: Setup
+        uses: ./.github/actions/setup
+        with:
+          cache-scope: release
+
+      - name: Inject release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build release APKs
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Upload arm64-v8a APK
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: app/build/outputs/apk/release/app-arm64-v8a-release.apk
+
+      - name: Upload armeabi-v7a APK
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: app/build/outputs/apk/release/app-armeabi-v7a-release.apk
+
+      - name: Upload x86_64 APK
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: app/build/outputs/apk/release/app-x86_64-release.apk
+
+      - name: Upload universal APK
+        uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: app/build/outputs/apk/release/app-universal-release.apk

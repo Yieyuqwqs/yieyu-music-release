@@ -1,0 +1,112 @@
+package com.yieyu.music
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 版本更新比较：剥 v 前缀与预发布/构建后缀、按段比数字、段数不等补零；
+ * 解析不了的版本号一律不算新版（宁可不提示，不能把用户导去装错包）。
+ * 网络检查本身不在单测范围（真机/CI 网络不可控）。
+ */
+class UpdateCheckerTest {
+
+    @Test
+    fun isNewer_basicSegmentComparison() {
+        assertTrue(UpdateChecker.isNewer("v1.0.2", "1.0.1"))
+        assertTrue(UpdateChecker.isNewer("1.1.0", "1.0.9"))
+        assertTrue(UpdateChecker.isNewer("2.0.0", "1.9.9"))
+        assertFalse(UpdateChecker.isNewer("v1.0.1", "1.0.1"))
+        assertFalse(UpdateChecker.isNewer("v1.0.0", "1.0.1"))
+        assertFalse(UpdateChecker.isNewer("v0.9.9", "1.0.0"))
+    }
+
+    @Test
+    fun isNewer_numericNotLexicographic() {
+        // 10 > 9：按字符串比会反过来
+        assertTrue(UpdateChecker.isNewer("v1.10.0", "1.9.0"))
+        assertFalse(UpdateChecker.isNewer("v1.9.0", "1.10.0"))
+    }
+
+    @Test
+    fun isNewer_missingSegmentsTreatedAsZero() {
+        assertTrue(UpdateChecker.isNewer("v1.1", "1.0.9"))
+        assertFalse(UpdateChecker.isNewer("v1.0", "1.0.0"))
+        assertTrue(UpdateChecker.isNewer("v1.0.1", "1.0"))
+    }
+
+    @Test
+    fun isNewer_stripsPrefixAndSuffixes() {
+        assertTrue(UpdateChecker.isNewer("V1.0.2", "1.0.1"))
+        assertTrue(UpdateChecker.isNewer(" v1.0.2 ", "1.0.1"))
+        // 预发布/构建后缀不参与比较：1.0.2-beta 的核心版本仍高于 1.0.1
+        assertTrue(UpdateChecker.isNewer("v1.0.2-beta.1", "1.0.1"))
+        assertFalse(UpdateChecker.isNewer("v1.0.1+build42", "1.0.1"))
+    }
+
+    private val splitAssets = listOf(
+        ApkAsset("app-armeabi-v7a-release.apk", "https://example.invalid/v7"),
+        ApkAsset("app-universal-release.apk", "https://example.invalid/universal"),
+        ApkAsset("app-x86_64-release.apk", "https://example.invalid/x64"),
+        ApkAsset("app-arm64-v8a-release.apk", "https://example.invalid/arm64"),
+        ApkAsset("mapping.txt", "https://example.invalid/mapping"),
+    )
+
+    @Test
+    fun selectApkAsset_deviceAbiWinsInSupportedOrder() {
+        assertEquals(
+            "app-arm64-v8a-release.apk",
+            UpdateChecker.selectApkAsset(
+                splitAssets, listOf("arm64-v8a", "armeabi-v7a"),
+            )?.name,
+        )
+        assertEquals(
+            "app-armeabi-v7a-release.apk",
+            UpdateChecker.selectApkAsset(splitAssets, listOf("armeabi-v7a"))?.name,
+        )
+        assertEquals(
+            "app-x86_64-release.apk",
+            UpdateChecker.selectApkAsset(splitAssets, listOf("x86_64"))?.name,
+        )
+    }
+
+    @Test
+    fun selectApkAsset_unknownAbiFallsBackUniversalNeverWrongArch() {
+        assertEquals(
+            "app-universal-release.apk",
+            UpdateChecker.selectApkAsset(splitAssets, listOf("riscv64"))?.name,
+        )
+        assertEquals(
+            "app-universal-release.apk",
+            UpdateChecker.selectApkAsset(splitAssets, emptyList())?.name,
+        )
+        // 只有错架构包时宁可不选，也不拿错包凑数
+        assertNull(
+            UpdateChecker.selectApkAsset(
+                listOf(ApkAsset("app-x86_64-release.apk", "https://example.invalid/x")),
+                listOf("arm64-v8a"),
+            ),
+        )
+    }
+
+    @Test
+    fun selectApkAsset_legacyUniversalNameStillAccepted() {
+        assertEquals(
+            "app-release.apk",
+            UpdateChecker.selectApkAsset(
+                listOf(ApkAsset("app-release.apk", "https://example.invalid/legacy")),
+                listOf("arm64-v8a"),
+            )?.name,
+        )
+    }
+
+    @Test
+    fun isNewer_unparseableNeverNewer() {
+        assertFalse(UpdateChecker.isNewer("latest", "1.0.1"))
+        assertFalse(UpdateChecker.isNewer("", "1.0.1"))
+        assertFalse(UpdateChecker.isNewer("v1.x.0", "1.0.1"))
+        assertFalse(UpdateChecker.isNewer("v2.0.0", "unknown"))
+    }
+}

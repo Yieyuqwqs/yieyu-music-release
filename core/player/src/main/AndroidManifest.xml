@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <!-- 后台播放 + 通知栏 / 锁屏控制，由模块自带声明，App 无需重复写。
+             MediaLibraryService action 是 Android Auto / MediaBrowser 的发现入口
+             （浏览树在 YieyuLibraryCallback）；MediaSessionService action 保留，
+             现有 MediaController 连接与媒体按键路由不变。
+             automotive_app_desc 的 meta-data 在 app 清单里（资源归 app）。 -->
+        <service
+            android:name=".service.PlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+            </intent-filter>
+        </service>
+        <!-- 桌面小组件播控按钮：显式广播，exported=false（外部应用无法触发） -->
+        <receiver
+            android:name=".service.NotificationActionReceiver"
+            android:exported="false" />
+        <!-- 双耳双歌前台通知：双耳激活期间保活+左右耳播控，
+             退出双耳即停；动作走显式广播接收器 -->
+        <service
+            android:name=".DualEarService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <receiver
+            android:name=".DualEarActionReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

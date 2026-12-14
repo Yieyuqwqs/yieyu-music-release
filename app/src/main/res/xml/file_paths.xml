@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider 可共享路径：歌词海报 + 脱敏崩溃日志 + 封面原图缓存（artworkUri 文件管道，锁屏/系统面板按 URI 读原图），不开放其它文件 -->
+<paths>
+    <cache-path
+        name="lyric_posters"
+        path="posters/" />
+    <cache-path
+        name="artwork"
+        path="artwork/" />
+    <cache-path
+        name="crash_share"
+        path="crash-share/" />
+    <!-- 高清录音分享：只暴露 files/recordings 目录 -->
+    <files-path
+        name="recordings"
+        path="recordings/" />
+</paths>

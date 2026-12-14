@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 敲击切歌/番茄专注结束的震动反馈（普通权限，无运行时弹窗） -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 桌面歌词悬浮窗：运行时还要用户在系统设置里手动授权（设置页引导） -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- 设置页「允许后台运行」直达系统放行框：息屏被电池优化杀后台时
+         锁屏播控会消失；只在用户点按钮时请求，不自动弹 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 练歌模式录音打分：运行时才请求，拒绝不影响其他功能；
+         录音只存本机缓存、不上传。无麦克风设备也能装（required=false） -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+    <!-- 隔空挥手切歌：运行时才请求，只在「摇一摇与手势切歌」页停留时开前摄，
+         帧只在内存算质心不保存；无前摄设备也能装（required=false） -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera.front"
+        android:required="false" />
+    <!-- USB DAC 直通：只枚举 USB 音频设备能力，不申请 USB 权限、不直驱端点；
+         无 USB host 的设备也能装（required=false） -->
+    <uses-feature
+        android:name="android.hardware.usb.host"
+        android:required="false" />
+    <!-- DLNA 发现要收 SSDP 组播应答：组播锁 + WiFi 状态 -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- 音乐闹钟：开机/改时区后重排程；全屏通知拉起闹钟页
+         （Android 14+ 全屏权限可能需用户在系统设置里放行，设置页有引导）。
+         调度走 setAlarmClock 系统闹钟通道，不需要 SCHEDULE_EXACT_ALARM -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- 铃声剪辑设为系统默认铃声：特殊权限，运行时还要用户在系统设置里
+         手动授权（创作工具页引导）；不授权也能导出铃声文件手动设置 -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+
+    <!-- Lyricon Provider SDK 声明 minSdk 27；本 App minSdk 24，运行时按
+         API 27+ 门控推送（低版本开关打开也不推送），故允许合并 -->
+    <uses-sdk tools:overrideLibrary="io.github.proify.lyricon.provider" />
+
+    <!-- 本地音乐只读用户 SAF 授权的目录，不申请存储/媒体权限、不扫媒体库 -->
+    <application
+        android:name=".MusicApp"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="YieYu Music"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.YieYu"
+        android:usesCleartextTraffic="true"
+        android:networkSecurityConfig="@xml/network_security_config">
+
+        <!-- Android Auto：声明为车机媒体应用，浏览树/点播走
+             core:player 的 PlaybackService（MediaLibraryService） -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <!-- 独立进程：主进程崩溃被杀时，崩溃页不会被一起带走 -->
+        <activity
+            android:name=".CrashActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <!-- 桌面歌词悬浮窗：独立前台服务（mediaPlayback 类型），
+             与 PlaybackService 分开启停，不影响后台播放 -->
+        <service
+            android:name=".DesktopLyricService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- 音乐闹钟：到时前台服务开播+渐强（与全屏页去重，只响一次） -->
+        <service
+            android:name=".MusicAlarmService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- 音乐闹钟触发（本应用 PendingIntent，exported=false） -->
+        <receiver
+            android:name=".MusicAlarmReceiver"
+            android:exported="false" />
+
+        <!-- 时间胶囊到期提醒（本应用 PendingIntent，exported=false） -->
+        <receiver
+            android:name=".TimeCapsuleReceiver"
+            android:exported="false" />
+
+        <!-- 开机/更新/改时区后重排胶囊提醒：系统广播必须 exported=true -->
+        <receiver
+            android:name=".TimeCapsuleBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 开机/更新/改时区后重排闹钟：系统广播必须 exported=true -->
+        <receiver
+            android:name=".MusicAlarmBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 音乐闹钟全屏页：锁屏上显示、亮屏 -->
+        <activity
+            android:name=".MusicAlarmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <!-- 歌词海报分享：只暴露 cache/posters 目录（见 res/xml/file_paths.xml） -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- 桌面小组件：封面+歌名/歌手+当前歌词行+播控，点本体进播放页。
+             exported=true 是 AppWidget 的系统要求（桌面进程要发 APPWIDGET_UPDATE）；
+             播控按钮不走这里，发显式广播给 core:player 的 NotificationActionReceiver。 -->
+        <receiver
+            android:name=".widget.NowPlayingWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_now_playing_info" />
+        </receiver>
+
+        <activity
+            android:name=".MainActivity"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- 文件管理器点音频文件用本 App 打开播放（只读该文件，不扫目录） -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+            <!-- DSD 文件常被文件管理器标成 octet-stream：按扩展名再接一次
+                 （pathPattern 匹配口径各 ROM 不一，匹配不上时用本地音乐
+                 页「打开单个音频文件」或目录扫描，两种都支持 DSF/DFF） -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:pathPattern=".*\\.dsf" />
+                <data android:pathPattern=".*\\.dff" />
+                <data android:pathPattern=".*\\.DSF" />
+                <data android:pathPattern=".*\\.DFF" />
+            </intent-filter>
+            <!-- 其他 App 分享文本进来（番茄分享单曲/歌单链接）：进导入页预填，
+                 不自动拉取，用户点按钮确认后才解析 -->
+            <intent-filter android:label="导入到 YieYu Music">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
